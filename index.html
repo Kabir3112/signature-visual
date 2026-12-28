@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signature Visual &mdash; generative identity marks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400&family=Hanken+Grotesk:wght@300;400&display=swap">
+<style>
+  :root {
+    --bg: #0b0b0d; --panel: #111215; --line: rgba(255,255,255,.08); --text: #e6e7ea; --muted: #8b8e96;
+    --accent: #c9ccd2; --serif: 'Cormorant Garamond', 'Cormorant', Georgia, 'Times New Roman', serif;
+    --sans: 'Hanken Grotesk', 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--sans); }
+  .app { display: grid; grid-template-columns: 300px 1fr; min-height: 100vh; }
+  aside { border-right: 1px solid var(--line); background: var(--panel); padding: 22px 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  h1 { font: italic 400 24px/1.1 var(--serif); margin: 0 0 2px; letter-spacing: .01em; }
+  .sub { color: var(--muted); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+  label, .lbl { display: block; color: var(--muted); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 6px; }
+  input[type=text], input[type=url] { width: 100%; max-width: 100%; background: transparent; border: 1px solid var(--line); color: var(--text); padding: 9px 10px; font: inherit; border-radius: 2px; }
+  input:focus-visible, button:focus-visible, select:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
+  .seg button { background: transparent; color: var(--muted); border: 0; border-right: 1px solid var(--line); padding: 8px 4px; font: inherit; font-size: 12px; cursor: pointer; }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed=true] { background: rgba(255,255,255,.07); color: var(--text); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grp { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); min-width: 0; }
+  .grp > .grp-h { color: var(--text); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; margin: 0; }
+  .grp[hidden], .btn[hidden], .sub-grp[hidden] { display: none; }
+  .sub-grp { display: grid; gap: 12px; min-width: 0; }
+  .btn { background: transparent; color: var(--text); border: 1px solid rgba(255,255,255,.22); padding: 9px 12px; font: inherit; border-radius: 999px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+  .btn:hover { border-color: rgba(255,255,255,.5); }
+  .check { display: flex; gap: 8px; align-items: center; color: var(--text); text-transform: none; letter-spacing: 0; font-size: 13px; margin: 0; }
+  input[type=color] { width: 34px; height: 30px; border: 1px solid var(--line); background: transparent; padding: 0; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  input[type=file] { width: 100%; max-width: 100%; font: inherit; font-size: 12px; color: var(--muted); }
+  input[type=file]::file-selector-button { background: transparent; color: var(--text); border: 1px solid rgba(255,255,255,.22); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12px; cursor: pointer; margin-right: 10px; }
+  input[type=file]::file-selector-button:hover { border-color: rgba(255,255,255,.5); }
+  .meta { margin-top: auto; padding-top: 14px; color: var(--muted); font: 11px/1.6 ui-monospace, Consolas, monospace; word-break: break-all; }
+  .meta b { color: var(--text); font-weight: 400; }
+  /* The panel is tall; the stage stays put so you can see what a control does. */
+  main { padding: 22px; display: flex; flex-direction: column; min-width: 0; align-self: start; position: sticky; top: 0; }
+
+  /* --- sidebar button list ------------------------------------------------ */
+  .btnrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 2px; padding: 8px; }
+  .btnrow .url { grid-column: 1 / -1; }
+  .btnrow .err { grid-column: 1 / -1; margin: 0; color: #e8c88a; }
+  .kill { background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 2px; width: 28px; height: 28px; font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
+  .kill:hover { color: var(--text); border-color: rgba(255,255,255,.4); }
+
+  /* --- stage -------------------------------------------------------------- */
+  /* Motion knobs live on .stage so JS only ever writes custom properties. */
+  .stage {
+    position: relative; aspect-ratio: 16 / 9; width: 100%; overflow: hidden;
+    border: 1px solid var(--line); background: #000;
+    --tx: 0px; --ty: 0px; --rx: 0deg; --ry: 0deg; --drift: 0px; --gx: 50%; --gy: 50%;
+    --wash: rgba(111,124,255,.38); --wash2: rgba(111,124,255,0);
+    opacity: 0; transform: translateY(18px);
+    transition: opacity .7s ease, transform .7s cubic-bezier(.22,.8,.3,1);
+  }
+  .stage.shown { opacity: 1; transform: none; }
+  /* Per-theme stage colours: used by the frames and the backdrops. */
+  .stage.dark { --sbg: #0b0b0d; --sline: rgba(255,255,255,.3); --smat: #f2efe9; }
+  .stage.light { --sbg: #f3f0ea; --sline: rgba(0,0,0,.28); --smat: #fbf9f5; }
+  .stage.bg-plain { background: var(--sbg); }
+  .stage.bg-accent { background: radial-gradient(130% 110% at 28% 18%, var(--wash), var(--wash2) 70%), var(--sbg); }
+  .canvas {
+    position: absolute; inset: 0;
+    transform: perspective(900px) translate3d(var(--tx), calc(var(--ty) + var(--drift)), 0) rotateX(var(--rx)) rotateY(var(--ry));
+    transition: transform .55s cubic-bezier(.22,.8,.3,1);
+    will-change: transform;
+  }
+  .stage.hot .canvas { transition-duration: .12s; transition-timing-function: linear; }
+  .canvas > .art, .canvas .art svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .glow {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s ease;
+    background: radial-gradient(220px circle at var(--gx) var(--gy), rgba(255,255,255,.16), rgba(255,255,255,0) 70%);
+  }
+  .stage.hot .glow { opacity: 1; }
+
+  /* --- hero components ---------------------------------------------------- */
+  /* Each one is positioned by JS in stage percentages and dragged on its own;
+     `touch-action:none` is what makes the pointer drag work on touch screens. */
+  .comp {
+    position: absolute; left: 6%; top: 40%;
+    cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none;
+  }
+  .comp.dragging { cursor: grabbing; }
+  .comp.eyebrow { font-size: clamp(9px, .9vw, 12px); letter-spacing: .32em; text-transform: uppercase; opacity: .65; max-width: 70%; }
+  .comp.head { font: 300 clamp(26px, 4.6vw, 72px)/1.02 var(--sans); letter-spacing: -.02em; overflow-wrap: anywhere; max-width: 56%; }
+  .comp.head em { font: italic 400 1.08em var(--serif); letter-spacing: 0; }
+  .comp.cta { font-size: clamp(10px, .95vw, 13px); border: 1px solid currentColor; border-radius: 999px; padding: .55em 1.1em; opacity: .8; color: inherit; text-decoration: none; white-space: nowrap; }
+  .comp.cta:hover { opacity: 1; }
+  .stage.f-center .comp.head { max-width: 70%; }
+  .stage.f-center .comp { text-align: center; }
+  .stage.f-left .comp { text-align: right; }
+  .hair { position: absolute; left: 6%; right: 6%; bottom: 8%; height: 1px; background: currentColor; opacity: .14; pointer-events: none; }
+  .stage.light .comp, .stage.light .hair { color: #1d1a15; }
+  .stage.dark .comp, .stage.dark .hair { color: #eceef1; }
+  .comp[hidden], .hair[hidden], .art[hidden] { display: none; }
+
+  /* --- framed picture ----------------------------------------------------- */
+  /* One more .comp: width comes from the size control, height from the image's
+     own aspect ratio. Padding is a percentage, so every frame scales with it. */
+  .comp.pic { width: 34%; line-height: 0; text-align: left; }
+  .stage.f-center .comp.pic, .stage.f-left .comp.pic { text-align: left; }
+  .comp.pic img { display: block; width: 100%; height: auto; }
+  .comp.pic.fr-line { border: 1px solid var(--sline); }
+  .comp.pic.fr-mat { background: var(--smat); padding: 6%; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .comp.pic.fr-mat img { box-shadow: 0 0 0 1px rgba(0,0,0,.16); }
+  .comp.pic.fr-shadow { box-shadow: 0 18px 44px rgba(0,0,0,.5), 0 4px 12px rgba(0,0,0,.34); }
+
+  /* --- hover reveal, scoped to the picture -------------------------------- */
+  /* The picture itself is clipped away rather than covered by panels, so what
+     shows through at rest is the stage behind it, not a solid colour. */
+  @property --open { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+  .pic img { transition: clip-path .8s cubic-bezier(.4,0,.2,1); }
+  .pic.cur-curtain img { clip-path: inset(0 100% 0 0); }
+  .pic.cur-curtain:hover img { clip-path: inset(0); }
+  .pic.cur-split img { clip-path: inset(0 50% 0 50%); }
+  .pic.cur-split:hover img { clip-path: inset(0); }
+  /* Six slats opening together: one mask whose lit band grows to the full slat. */
+  .pic.cur-blinds img {
+    --open: 0%;
+    transition: --open .8s cubic-bezier(.4,0,.2,1);
+    -webkit-mask-image: repeating-linear-gradient(to bottom, #000 0 var(--open), transparent var(--open) 16.6667%);
+    mask-image: repeating-linear-gradient(to bottom, #000 0 var(--open), transparent var(--open) 16.6667%);
+  }
+  .pic.cur-blinds:hover img { --open: 16.6667%; }
+
+  .note { color: var(--muted); font-size: 12px; }
+  .warn { border: 1px solid #6b4b1d; color: #e8c88a; padding: 14px 16px; margin: 22px; }
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; }
+    aside { border-right: 0; border-bottom: 1px solid var(--line); }
+    /* Stacked, a pinned stage would swallow the page scroll. */
+    main { position: static; }
+    .comp.head, .stage.f-center .comp.head { max-width: 76%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stage { transform: none; transition: opacity .25s ease; }
+    .canvas { transition: none; }
+    /* No wipe: the picture is simply there. */
+    .pic img, .pic:hover img { clip-path: none !important; -webkit-mask-image: none !important; mask-image: none !important; transition: none; }
+  }
+</style>
+</head>
+<body>
+<noscript><p class="warn">This page needs JavaScript to generate the artwork.</p></noscript>
+<div id="filewarn" class="warn" hidden>
+  This page loads ES modules, which browsers block on <code>file://</code>. Serve the folder over HTTP instead &mdash; for example, run <code>python -m http.server</code> inside it and open <code>http://localhost:8000</code>.
+</div>
+<div class="app">
+  <aside aria-label="Controls">
+    <div>
+      <h1>Signature Visual</h1>
+      <div class="sub">Generative identity marks</div>
+    </div>
+    <div>
+      <label for="name">Name</label>
+      <input id="name" type="text" autocomplete="off" spellcheck="false">
+    </div>
+    <div>
+      <span class="lbl" id="l-style">Style</span>
+      <div class="seg" role="group" aria-labelledby="l-style" data-key="style">
+        <button type="button" data-v="monogram">Monogram</button>
+        <button type="button" data-v="prisms">Prisms</button>
+        <button type="button" data-v="lines">Lines</button>
+      </div>
+    </div>
+    <div id="initialField">
+      <label for="initial">Initials</label>
+      <input id="initial" type="text" maxlength="2" placeholder="auto" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="grp">
+      <p class="grp-h">Content</p>
+      <div>
+        <label for="eyebrow">Eyebrow line</label>
+        <input id="eyebrow" type="text" autocomplete="off">
+      </div>
+      <div>
+        <span class="lbl">Buttons</span>
+        <div id="btnList" style="display:grid;gap:8px"></div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" id="addBtn" type="button">+ Add button</button>
+        </div>
+      </div>
+    </div>
+    <div class="grp">
+      <p class="grp-h">Picture</p>
+      <input id="file" type="file" accept="image/*" aria-label="Upload an image">
+      <div class="sub-grp" id="imageOpts" hidden>
+        <div>
+          <label for="imgsize">Size <span id="imgsizeVal">34%</span></label>
+          <input id="imgsize" type="range" min="10" max="70" step="1">
+        </div>
+        <div>
+          <span class="lbl" id="l-frame">Frame</span>
+          <div class="seg" role="group" aria-labelledby="l-frame" data-key="frame">
+            <button type="button" data-v="none">None</button>
+            <button type="button" data-v="line">Line</button>
+            <button type="button" data-v="mat">Mat</button>
+            <button type="button" data-v="shadow">Shadow</button>
+          </div>
+        </div>
+        <div>
+          <span class="lbl" id="l-curtain">Hover reveal</span>
+          <div class="seg" role="group" aria-labelledby="l-curtain" data-key="curtain">
+            <button type="button" data-v="curtain">Curtain</button>
+            <button type="button" data-v="split">Split</button>
+            <button type="button" data-v="blinds">Blinds</button>
+            <button type="button" data-v="none">None</button>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn" id="removeImage" type="button">Remove image</button>
+        </div>
+      </div>
+      <p class="note" style="margin:0">Stays in your browser &mdash; nothing is uploaded.</p>
+    </div>
+    <div class="grp">
+      <p class="grp-h">Appearance</p>
+      <div>
+        <span class="lbl" id="l-theme">Theme</span>
+        <div class="seg" role="group" aria-labelledby="l-theme" data-key="theme">
+          <button type="button" data-v="dark">Dark</button>
+          <button type="button" data-v="light">Light</button>
+        </div>
+      </div>
+      <div>
+        <span class="lbl" id="l-bg">Background</span>
+        <div class="seg" role="group" aria-labelledby="l-bg" data-key="bg">
+          <button type="button" data-v="art">Art</button>
+          <button type="button" data-v="plain">Plain</button>
+          <button type="button" data-v="accent">Accent</button>
+        </div>
+      </div>
+      <div>
+        <span class="lbl" id="l-mat">Material</span>
+        <div class="seg" role="group" aria-labelledby="l-mat" data-key="material">
+          <button type="button" data-v="silver">Silver</button>
+          <button type="button" data-v="gold">Gold</button>
+          <button type="button" data-v="custom">Accent</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <input id="accent" type="color" aria-label="Accent colour">
+          <span class="note">Picking a colour switches to Accent</span>
+        </div>
+      </div>
+      <div>
+        <span class="lbl" id="l-focus">Composition</span>
+        <div class="seg" role="group" aria-labelledby="l-focus" data-key="focus">
+          <button type="button" data-v="right">Right</button>
+          <button type="button" data-v="center">Centre</button>
+          <button type="button" data-v="left">Left</button>
+        </div>
+        <p class="note" style="margin:8px 0 0">Drag pieces on the stage; double-click one to send it back.</p>
+      </div>
+    </div>
+    <div class="grp">
+      <div class="row">
+        <button class="btn" id="reseed" type="button" title="Next variant for the same name">&#8635; Reseed</button>
+        <button class="btn" id="download" type="button">Save SVG</button>
+      </div>
+      <label class="check"><input type="checkbox" id="animate"> Animate</label>
+      <label class="check"><input type="checkbox" id="overlay"> Show mock hero text</label>
+    </div>
+    <div class="meta" id="meta"></div>
+  </aside>
+  <main>
+    <div class="stage" id="stage">
+      <div class="canvas">
+        <div class="art" id="art"></div>
+      </div>
+      <div class="glow" aria-hidden="true"></div>
+      <div class="comp eyebrow" id="eyebrowEl" data-id="eb" title="Drag to reposition, double-click to reset"></div>
+      <div class="comp head" id="headEl" data-id="hd" title="Drag to reposition, double-click to reset"></div>
+      <div class="comp pic" id="picEl" data-id="im" title="Drag to reposition, double-click to reset" hidden>
+        <img id="shot" alt="" draggable="false">
+      </div>
+      <div class="hair" id="hair" aria-hidden="true"></div>
+    </div>
+  </main>
+</div>
+<script>
+  if (location.protocol === 'file:') document.getElementById('filewarn').hidden = false;
+</script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
